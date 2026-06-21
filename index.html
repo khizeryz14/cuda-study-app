@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CUDA Field Guide — Exam Reference</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ SIDEBAR ============ -->
+  <nav class="sidebar" id="sidebar" aria-label="Section navigation">
+    <div class="brand">
+      <span class="mark">BSCS · GPU Computing</span>
+      <h1>CUDA Field Guide</h1>
+      <span class="sub">threadIdx → exam-ready</span>
+    </div>
+
+    <div class="navgroup">
+      <div class="navgroup-label">Foundations</div>
+      <div class="navlink" data-target="overview"><span class="idx">00</span>Overview</div>
+      <div class="navlink" data-target="cpu-gpu"><span class="idx">01</span>CPU vs GPU</div>
+      <div class="navlink" data-target="architecture"><span class="idx">02</span>GPU Architecture</div>
+    </div>
+
+    <div class="navgroup">
+      <div class="navgroup-label">Programming Model</div>
+      <div class="navlink" data-target="execmodel"><span class="idx">03</span>Threads, Blocks, Grids</div>
+      <div class="navlink" data-target="basics"><span class="idx">04</span>CUDA C Basics</div>
+      <div class="navlink" data-target="memory"><span class="idx">05</span>Memory Hierarchy</div>
+      <div class="navlink" data-target="memmgmt"><span class="idx">06</span>Memory Management API</div>
+    </div>
+
+    <div class="navgroup">
+      <div class="navgroup-label">Writing Kernels</div>
+      <div class="navlink" data-target="example1"><span class="idx">07</span>Vector Addition</div>
+      <div class="navlink" data-target="example2"><span class="idx">08</span>Matrix Multiplication</div>
+      <div class="navlink" data-target="example3"><span class="idx">09</span>Parallel Reduction</div>
+      <div class="navlink" data-target="sync"><span class="idx">10</span>Synchronization</div>
+    </div>
+
+    <div class="navgroup">
+      <div class="navgroup-label">Going Further</div>
+      <div class="navlink" data-target="perf"><span class="idx">11</span>Performance & Optimization</div>
+      <div class="navlink" data-target="errors"><span class="idx">12</span>Error Handling</div>
+      <div class="navlink" data-target="glossary"><span class="idx">13</span>Glossary</div>
+      <div class="navlink" data-target="examprep"><span class="idx">14</span>Exam Self-Check</div>
+    </div>
+  </nav>
+
+  <!-- ============ MAIN ============ -->
+  <div class="main">
+    <div class="topbar">
+      <button class="nav-toggle" id="navToggle">☰ sections</button>
+      <span id="topbarLabel">00 / overview</span>
+      <div class="progress">
+        <span>read</span>
+        <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- ============ HERO ============ -->
+      <header class="hero">
+        <div class="eyebrow">Compute Unified Device Architecture</div>
+        <h1>Programming <span>thousands</span> of cores like they're one machine.</h1>
+        <p>A complete, exam-oriented walkthrough of CUDA: why GPUs parallelize differently than CPUs, how the thread/block/grid model maps to real hardware, and the C/C++ syntax you need to read and write kernels under exam pressure.</p>
+
+        <div class="hero-meta">
+          <div><b>14 units</b>course modules</div>
+          <div><b>NVIDIA CUDA C</b>language / API covered</div>
+          <div><b>BSCS</b>parallel & distributed computing level</div>
+        </div>
+
+        <div class="grid-demo">
+          <div class="grid-demo-head">
+            <b>Grid of 8 blocks × 16 threads</b>
+            <span>hover a cell — this <em>is</em> the indexing model in §03</span>
+          </div>
+          <div class="gpu-grid" id="gpuGrid"></div>
+          <div id="thread-readout"><span class="k">hover a thread...</span></div>
+        </div>
+      </header>
+
+      <!-- ============ 00 OVERVIEW ============ -->
+      <section class="unit" id="overview">
+        <div class="unit-head"><span class="num">00</span><h2>Overview</h2></div>
+
+        <p class="lead">CUDA (<strong>Compute Unified Device Architecture</strong>) is NVIDIA's parallel computing platform and programming model that lets you use a GPU for general-purpose computation, not just graphics — this is called <em class="term">GPGPU</em> (General-Purpose computing on GPUs).</p>
+
+        <p>A CPU is built to run a few threads very fast, with heavy control logic and large caches. A GPU is built to run <strong>thousands of threads at once</strong>, each relatively simple, trading single-thread speed for massive throughput. CUDA gives you a C/C++-based way to write code that the CPU (the <em class="term">host</em>) launches onto the GPU (the <em class="term">device</em>).</p>
+
+        <h3>Why it matters</h3>
+        <p>Problems that are <strong>data-parallel</strong> — the same operation applied independently to many data elements — map naturally onto CUDA: image processing, matrix/vector math, physics simulation, neural network training, cryptography, and search/sort over large datasets.</p>
+
+        <div class="callout">
+          <span class="tag">Core idea</span>
+          You don't write "a parallel program." You write <strong>one function (a kernel)</strong> that describes what a <em>single thread</em> does, then launch it across a huge number of threads simultaneously. The hardware handles scheduling.
+        </div>
+
+        <h3>The host–device model</h3>
+        <ul>
+          <li><strong>Host</strong> = the CPU and its system memory (RAM). Runs the sequential parts of your program.</li>
+          <li><strong>Device</strong> = the GPU and its own onboard memory (VRAM). Runs the parallel <em>kernels</em>.</li>
+          <li>A typical CUDA program: allocate device memory → copy data host→device → launch kernel → copy results device→host → free device memory.</li>
+        </ul>
+
+        <div class="examtip">
+          <span class="tag">Exam tip</span>
+          A classic short-answer question is "explain the CUDA programming model in 3–4 sentences." Structure your answer around: (1) host/device split, (2) kernel = code for one thread, (3) massive thread launch, (4) explicit memory transfer between host and device.
+        </div>
+      </section>
+
+      <!-- ============ 01 CPU vs GPU ============ -->
+      <section class="unit" id="cpu-gpu">
+        <div class="unit-head"><span class="num">01</span><h2>CPU vs GPU</h2></div>
+        <p>The architectural difference explains every design decision in CUDA. CPUs spend transistors on control (branch prediction, out-of-order execution, large caches) to make a <em>few</em> threads fast. GPUs spend transistors on <em>arithmetic units</em> to make <em>many</em> threads run at once.</p>
+
+        <div class="vs">
+          <div class="vs-card cpu">
+            <h4>CPU — latency-oriented</h4>
+            <ul>
+              <li>Few cores (4–64), each very powerful</li>
+              <li>Large caches to hide memory latency</li>
+              <li>Sophisticated branch prediction & OOO execution</li>
+              <li>Optimized for sequential, control-heavy code</li>
+              <li>Good at: OS tasks, single-thread logic, I/O</li>
+            </ul>
+          </div>
+          <div class="vs-card gpu">
+            <h4>GPU — throughput-oriented</h4>
+            <ul>
+              <li>Thousands of simpler cores (CUDA cores)</li>
+              <li>Small caches; hides latency via many active threads</li>
+              <li>SIMT execution (Single Instruction, Multiple Threads)</li>
+              <li>Optimized for massively data-parallel workloads</li>
+              <li>Good at: matrix ops, image processing, ML, simulation</li>
+            </ul>
+          </div>
+        </div>
+
+        <h3>Amdahl's Law and why it matters here</h3>
+        <p>Speedup from parallelization is limited by the program's serial portion: <code>Speedup = 1 / (S + P/N)</code> where <code>S</code> is the serial fraction, <code>P</code> the parallel fraction, and <code>N</code> the number of processors. Even with infinite GPU cores, a program that's 20% serial can never speed up more than 5×. This is a common numeric exam question.</p>
+
+        <div class="examtip">
+          <span class="tag">Exam tip</span>
+          If given S = 0.1 (10% serial) and asked for max theoretical speedup as N → ∞: Speedup → 1/S = 10×. Memorize this limiting form.
+        </div>
+      </section>
+
+      <!-- ============ 02 ARCHITECTURE ============ -->
+      <section class="unit" id="architecture">
+        <div class="unit-head"><span class="num">02</span><h2>GPU Architecture</h2></div>
+
+        <p>An NVIDIA GPU is organized as an array of <em class="term">Streaming Multiprocessors</em> (SMs). Each SM contains many CUDA cores plus shared memory, registers, and schedulers. Your job as a CUDA programmer is to give the hardware enough independent thread blocks to keep every SM busy.</p>
+
+        <div class="def-grid">
+          <div class="def-card"><b>SM</b><span>Streaming Multiprocessor — a hardware unit containing CUDA cores, registers, shared memory, and warp schedulers. A GPU has many SMs.</span></div>
+          <div class="def-card"><b>CUDA Core</b><span>A single arithmetic execution unit inside an SM — roughly analogous to one ALU lane.</span></div>
+          <div class="def-card"><b>Warp</b><span>A group of 32 threads that the SM schedules and executes together in lock-step (SIMT).</span></div>
+          <div class="def-card"><b>SIMT</b><span>Single Instruction, Multiple Threads — every thread in a warp executes the same instruction on different data, each turn.</span></div>
+        </div>
+
+        <h3>Warps and divergence</h3>
+        <p>Threads are scheduled in groups of <strong>32 called warps</strong>. If threads within a warp take different branches of an <code>if</code> statement (<em class="term">warp divergence</em>), the hardware executes <em>both</em> paths serially, masking off inactive threads each time — this wastes cycles. Minimizing divergent branching inside a warp is a key optimization principle.</p>
+
+        <div class="callout warn">
+          <span class="tag">Common exam trap</span>
+          Warp size is a hardware constant (32 on essentially all current NVIDIA GPUs) — it is <strong>not</strong> something you set. Block size, however, <strong>is</strong> something you choose, and should ideally be a multiple of 32 so no warp is partially empty.
+        </div>
+
+        <h3>Occupancy</h3>
+        <p><em class="term">Occupancy</em> is the ratio of active warps on an SM to the maximum warps that SM could support. Higher occupancy generally helps hide memory latency (while one warp waits on memory, another can compute) — but 100% occupancy is not always required for peak performance; it's a guideline, not a guarantee.</p>
+      </section>
+
+      <!-- ============ 03 EXECUTION MODEL ============ -->
+      <section class="unit" id="execmodel">
+        <div class="unit-head"><span class="num">03</span><h2>Threads, Blocks, Grids</h2></div>
+
+        <p>CUDA organizes the threads you launch into a three-level hierarchy. This hierarchy is <strong>logical</strong> (how you think about your problem) and maps onto the <strong>physical</strong> hardware (SMs and warps) automatically by the scheduler.</p>
+
+        <div class="def-grid">
+          <div class="def-card"><b>Thread</b><span>The smallest unit of execution. Runs one instance of the kernel function on one data element.</span></div>
+          <div class="def-card"><b>Block</b><span>A group of threads that can cooperate via shared memory and <code>__syncthreads()</code>. All threads in a block run on the <em>same</em> SM.</span></div>
+          <div class="def-card"><b>Grid</b><span>All the blocks launched for one kernel call. Blocks in a grid run independently and cannot directly synchronize with each other.</span></div>
+          <div class="def-card"><b>Kernel</b><span>A function marked <code>__global__</code>, written from the perspective of a single thread, launched across the grid.</span></div>
+        </div>
+
+        <h3>Built-in indexing variables</h3>
+        <p>Inside a kernel, every thread can find its own coordinates using these automatic variables:</p>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Variable</th><th>Meaning</th><th>Type</th></tr></thead>
+            <tbody>
+              <tr><td><code>threadIdx.x/y/z</code></td><td>This thread's index within its block</td><td><code>uint3</code></td></tr>
+              <tr><td><code>blockIdx.x/y/z</code></td><td>This block's index within the grid</td><td><code>uint3</code></td></tr>
+              <tr><td><code>blockDim.x/y/z</code></td><td>Number of threads per block (dimensions you chose)</td><td><code>dim3</code></td></tr>
+              <tr><td><code>gridDim.x/y/z</code></td><td>Number of blocks per grid</td><td><code>dim3</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>The global index formula</h4>
+        <p>To map a thread to a unique element in a 1-D array, combine these into a single global index:</p>
+        <pre><code><span class="kw">int</span> idx = blockIdx.x * blockDim.x + threadIdx.x;</code></pre>
+        <p>This single line appears in almost every CUDA kernel and is one of the most commonly tested lines on exams — be able to derive it, not just recite it. Think of <code>blockIdx.x * blockDim.x</code> as "how many threads came before my block," plus <code>threadIdx.x</code> as "my position within my own block."</p>
+
+        <div class="examtip">
+          <span class="tag">Exam tip — worked example</span>
+          If <code>blockDim.x = 256</code> and a thread has <code>blockIdx.x = 3, threadIdx.x = 10</code>, its global index is <code>3*256+10 = 778</code>. Practice this arithmetic — it shows up in MCQs.
+        </div>
+
+        <h3>Launch configuration syntax</h3>
+        <p>A kernel is launched from host code with the special <code>&lt;&lt;&lt; &gt;&gt;&gt;</code> execution configuration syntax:</p>
+        <pre><code>kernelName&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(args...);</code></pre>
+        <p>Both arguments can be a plain integer (1-D) or a <code>dim3</code> struct (up to 3-D), letting you naturally express 1-D arrays, 2-D images, or 3-D volumes.</p>
+        <pre><code><span class="kw">dim3</span> threadsPerBlock(16, 16);
+<span class="kw">dim3</span> numBlocks(width / threadsPerBlock.x, height / threadsPerBlock.y);
+matrixKernel&lt;&lt;&lt;numBlocks, threadsPerBlock&gt;&gt;&gt;(d_A, d_B, d_C, width);</code></pre>
+
+        <div class="callout">
+          <span class="tag">Sizing rule of thumb</span>
+          Always launch <strong>enough threads to cover your data</strong>, then guard inside the kernel with <code>if (idx &lt; N)</code> so out-of-range threads simply do nothing. This handles the common case where N isn't a clean multiple of block size.
+        </div>
+      </section>
+
+      <!-- ============ 04 BASICS ============ -->
+      <section class="unit" id="basics">
+        <div class="unit-head"><span class="num">04</span><h2>CUDA C Basics</h2></div>
+
+        <p>CUDA C is C/C++ extended with a handful of keywords and a compiler, <code>nvcc</code>, that splits source into host code (compiled by a normal C++ compiler) and device code (compiled for the GPU).</p>
+
+        <h3>Function qualifiers</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Qualifier</th><th>Runs on</th><th>Callable from</th></tr></thead>
+            <tbody>
+              <tr><td><code>__global__</code></td><td>Device</td><td>Host (this is a kernel; must return <code>void</code>)</td></tr>
+              <tr><td><code>__device__</code></td><td>Device</td><td>Device only (helper function called from a kernel)</td></tr>
+              <tr><td><code>__host__</code></td><td>Host</td><td>Host (default if omitted; can combine with <code>__device__</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Variable / memory qualifiers</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Qualifier</th><th>Memory space</th><th>Scope / lifetime</th></tr></thead>
+            <tbody>
+              <tr><td><code>__shared__</code></td><td>Shared memory (on-chip, per-SM)</td><td>Block; lifetime = kernel launch</td></tr>
+              <tr><td><code>__constant__</code></td><td>Constant memory</td><td>Grid; read-only from device</td></tr>
+              <tr><td>(none, local var)</td><td>Registers / local memory</td><td>Per-thread</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Minimal complete program</h3>
+        <p>Every CUDA program follows the same skeleton. Study this shape — it is the basis of almost every exam coding question:</p>
+        <div class="code-label">hello.cu<span class="copy" data-copy="hello">copy</span></div>
+        <pre><code id="code-hello"><span class="cm">// hello.cu — minimal CUDA program skeleton</span>
+#include &lt;cstdio&gt;
+
+<span class="cm">// 1. Kernel: code for ONE thread</span>
+<span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">helloKernel</span>() {
+    <span class="kw">int</span> idx = blockIdx.x * blockDim.x + threadIdx.x;
+    printf(<span class="st">"Hello from thread %d\n"</span>, idx);
+}
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="cm">// 2. Launch: 2 blocks of 4 threads = 8 threads total</span>
+    helloKernel&lt;&lt;&lt;2, 4&gt;&gt;&gt;();
+
+    <span class="cm">// 3. Wait for the device to finish before the program exits</span>
+    cudaDeviceSynchronize();
+    <span class="kw">return</span> 0;
+}</code></pre>
+
+        <p>Compile and run with the NVIDIA compiler:</p>
+        <pre><code>nvcc hello.cu -o hello
+./hello</code></pre>
+
+        <div class="callout warn">
+          <span class="tag">Why <code>cudaDeviceSynchronize()</code>?</span>
+          Kernel launches are <strong>asynchronous</strong> — the host immediately continues to the next line after <code>&lt;&lt;&lt;&gt;&gt;&gt;</code> without waiting. Without synchronizing, <code>main()</code> could exit (killing the process) before the GPU finishes printing. This async behavior is frequently tested.
+        </div>
+      </section>
+
+      <!-- ============ 05 MEMORY HIERARCHY ============ -->
+      <section class="unit" id="memory">
+        <div class="unit-head"><span class="num">05</span><h2>Memory Hierarchy</h2></div>
+        <p>CUDA exposes several distinct memory spaces, each with a tradeoff between speed, size, and scope. Choosing the right one is central to writing fast kernels.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Memory</th><th>Scope</th><th>Speed</th><th>Notes</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Registers</strong></td><td>Per-thread</td><td>Fastest</td><td>Automatic for local kernel variables; limited count per thread</td></tr>
+              <tr><td><strong>Local memory</strong></td><td>Per-thread</td><td>Slow (in DRAM)</td><td>"Spills" here when registers run out — despite the name, it's off-chip</td></tr>
+              <tr><td><strong>Shared memory</strong></td><td>Per-block</td><td>Very fast (on-chip)</td><td>Manually managed scratchpad; declared with <code>__shared__</code>; ideal for data reused across threads in a block</td></tr>
+              <tr><td><strong>Global memory</strong></td><td>Whole grid / host</td><td>Slow (off-chip DRAM)</td><td>Main GPU memory; accessed via pointers from <code>cudaMalloc</code>; large but high latency</td></tr>
+              <tr><td><strong>Constant memory</strong></td><td>Whole grid (read-only)</td><td>Fast if cached</td><td>Best when all threads read the <em>same</em> address simultaneously</td></tr>
+              <tr><td><strong>Texture memory</strong></td><td>Whole grid (read-only)</td><td>Fast for spatial locality</td><td>Cached for 2-D access patterns; legacy but still tested conceptually</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>Why this matters: the memory wall</h3>
+        <p>Global memory access can take hundreds of cycles, while a register access takes effectively zero. A common optimization strategy is: load a chunk of global memory into fast shared memory once, then let all threads in the block reuse it repeatedly — this is exactly what tiled matrix multiplication (§08) does.</p>
+
+        <div class="examtip">
+          <span class="tag">Exam tip</span>
+          A favorite short-answer prompt: "Why is shared memory faster than global memory, and what is the tradeoff?" Answer: shared memory is on-chip SRAM close to the SM (low latency, high bandwidth), but it is small (tens of KB per SM) and scoped only to one block, so it must be explicitly managed by the programmer.
+        </div>
+
+        <h3>Coalesced memory access</h3>
+        <p>When consecutive threads in a warp access <strong>consecutive memory addresses</strong>, the hardware can combine ("coalesce") them into a single wide memory transaction. Scattered or strided access patterns instead require multiple transactions, hurting bandwidth. Always prefer indexing like <code>data[idx]</code> (idx = global thread id) over patterns that jump around memory.</p>
+      </section>
+
+      <!-- ============ 06 MEMORY MANAGEMENT API ============ -->
+      <section class="unit" id="memmgmt">
+        <div class="unit-head"><span class="num">06</span><h2>Memory Management API</h2></div>
+        <p>Because host and device have separate physical memory, data must be explicitly allocated and copied. These four runtime API calls are the backbone of nearly every CUDA program.</p>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Function</th><th>Purpose</th></tr></thead>
+            <tbody>
+              <tr><td><code>cudaMalloc(&ptr, size)</code></td><td>Allocate <code>size</code> bytes on the device; returns a device pointer</td></tr>
+              <tr><td><code>cudaMemcpy(dst, src, size, kind)</code></td><td>Copy memory; <code>kind</code> is one of <code>cudaMemcpyHostToDevice</code>, <code>cudaMemcpyDeviceToHost</code>, <code>cudaMemcpyDeviceToDevice</code></td></tr>
+              <tr><td><code>cudaFree(ptr)</code></td><td>Free device memory allocated with <code>cudaMalloc</code></td></tr>
+              <tr><td><code>cudaMemset(ptr, val, size)</code></td><td>Set device memory to a byte value (device analog of <code>memset</code>)</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>The standard data-transfer pattern</h3>
+        <pre><code><span class="kw">float</span> *h_data, *d_data;          <span class="cm">// h_ = host pointer, d_ = device pointer (convention)</span>
+<span class="kw">int</span> size = N * <span class="kw">sizeof</span>(<span class="kw">float</span>);
+
+h_data = (<span class="kw">float</span>*)<span class="fn">malloc</span>(size);          <span class="cm">// host allocation</span>
+cudaMalloc(&d_data, size);          <span class="cm">// device allocation</span>
+
+cudaMemcpy(d_data, h_data, size, cudaMemcpyHostToDevice);
+
+myKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(d_data, N);
+
+cudaMemcpy(h_data, d_data, size, cudaMemcpyDeviceToHost);
+
+cudaFree(d_data);
+free(h_data);</code></pre>
+
+        <div class="callout">
+          <span class="tag">Naming convention</span>
+          Prefixing host pointers with <code>h_</code> and device pointers with <code>d_</code> is a strong convention in CUDA code and in textbooks — graders expect to see it, and it prevents the single most common bug: dereferencing a device pointer on the host (or vice versa), which crashes the program.
+        </div>
+
+        <h3>Unified Memory (modern alternative)</h3>
+        <p><code>cudaMallocManaged()</code> allocates memory accessible from <strong>both</strong> host and device, with the CUDA runtime migrating pages automatically. It simplifies code at some performance cost versus manual management:</p>
+        <pre><code><span class="kw">float</span> *data;
+cudaMallocManaged(&data, N * <span class="kw">sizeof</span>(<span class="kw">float</span>));
+<span class="cm">// can be used directly on host AND passed directly into a kernel</span>
+myKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(data, N);
+cudaDeviceSynchronize();
+<span class="cm">// data[i] now also readable directly on host, no explicit cudaMemcpy</span>
+cudaFree(data);</code></pre>
+      </section>
+
+      <!-- ============ 07 EXAMPLE: VECTOR ADD ============ -->
+      <section class="unit" id="example1">
+        <div class="unit-head"><span class="num">07</span><h2>Worked Example: Vector Addition</h2></div>
+        <p>The "hello world" of CUDA. It demonstrates the full pattern: allocate, copy, launch, copy back, free — and is extremely likely to appear, in some form, on your exam.</p>
+
+        <div class="code-label">vecAdd.cu<span class="copy" data-copy="vecadd">copy</span></div>
+        <pre><code id="code-vecadd"><span class="cm">// Kernel: each thread computes ONE output element</span>
+<span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">vecAdd</span>(<span class="kw">float</span> *A, <span class="kw">float</span> *B, <span class="kw">float</span> *C, <span class="kw">int</span> N) {
+    <span class="kw">int</span> idx = blockIdx.x * blockDim.x + threadIdx.x;
+    <span class="kw">if</span> (idx &lt; N) {                 <span class="cm">// guard: don't run past the array</span>
+        C[idx] = A[idx] + B[idx];
+    }
+}
+
+<span class="kw">int</span> <span class="fn">main</span>() {
+    <span class="kw">int</span> N = 1 &lt;&lt; 20;                  <span class="cm">// ~1 million elements</span>
+    <span class="kw">size_t</span> size = N * <span class="kw">sizeof</span>(<span class="kw">float</span>);
+
+    <span class="kw">float</span> *h_A, *h_B, *h_C;
+    h_A = (<span class="kw">float</span>*)<span class="fn">malloc</span>(size);
+    h_B = (<span class="kw">float</span>*)<span class="fn">malloc</span>(size);
+    h_C = (<span class="kw">float</span>*)<span class="fn">malloc</span>(size);
+    <span class="cm">// ... fill h_A, h_B with data ...</span>
+
+    <span class="kw">float</span> *d_A, *d_B, *d_C;
+    cudaMalloc(&d_A, size);
+    cudaMalloc(&d_B, size);
+    cudaMalloc(&d_C, size);
+
+    cudaMemcpy(d_A, h_A, size, cudaMemcpyHostToDevice);
+    cudaMemcpy(d_B, h_B, size, cudaMemcpyHostToDevice);
+
+    <span class="kw">int</span> threadsPerBlock = 256;
+    <span class="kw">int</span> blocksPerGrid = (N + threadsPerBlock - 1) / threadsPerBlock; <span class="cm">// ceil division</span>
+    vecAdd&lt;&lt;&lt;blocksPerGrid, threadsPerBlock&gt;&gt;&gt;(d_A, d_B, d_C, N);
+
+    cudaMemcpy(h_C, d_C, size, cudaMemcpyDeviceToHost);
+
+    cudaFree(d_A); cudaFree(d_B); cudaFree(d_C);
+    free(h_A); free(h_B); free(h_C);
+    <span class="kw">return</span> 0;
+}</code></pre>
+
+        <div class="examtip">
+          <span class="tag">Exam tip — ceil division</span>
+          <code>(N + threadsPerBlock - 1) / threadsPerBlock</code> is the standard integer-division trick to round <em>up</em>, guaranteeing enough blocks to cover all N elements even when N isn't a multiple of block size. Memorize this exact formula.
+        </div>
+      </section>
+
+      <!-- ============ 08 EXAMPLE: MATRIX MULT ============ -->
+      <section class="unit" id="example2">
+        <div class="unit-head"><span class="num">08</span><h2>Worked Example: Matrix Multiplication</h2></div>
+        <p>A 2-D problem: natural to use 2-D blocks/grids, and the canonical example for showing the benefit of shared memory <em>tiling</em>.</p>
+
+        <h3>Naive version (global memory only)</h3>
+        <pre><code><span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">matMulNaive</span>(<span class="kw">float</span> *A, <span class="kw">float</span> *B, <span class="kw">float</span> *C, <span class="kw">int</span> N) {
+    <span class="kw">int</span> row = blockIdx.y * blockDim.y + threadIdx.y;
+    <span class="kw">int</span> col = blockIdx.x * blockDim.x + threadIdx.x;
+
+    <span class="kw">if</span> (row &lt; N && col &lt; N) {
+        <span class="kw">float</span> sum = 0.0f;
+        <span class="kw">for</span> (<span class="kw">int</span> k = 0; k &lt; N; k++) {
+            sum += A[row * N + k] * B[k * N + col];
+        }
+        C[row * N + col] = sum;
+    }
+}</code></pre>
+        <p>Problem: every thread re-reads entire rows/columns from slow global memory — heavily redundant traffic.</p>
+
+        <h3>Optimized version (shared-memory tiling)</h3>
+        <p>Each block cooperatively loads a small <em>tile</em> of A and B into shared memory once, then every thread in the block reuses that tile from fast on-chip memory:</p>
+        <pre><code><span class="kw">#define</span> TILE 16
+
+<span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">matMulTiled</span>(<span class="kw">float</span> *A, <span class="kw">float</span> *B, <span class="kw">float</span> *C, <span class="kw">int</span> N) {
+    <span class="kw">__shared__</span> <span class="kw">float</span> sA[TILE][TILE];
+    <span class="kw">__shared__</span> <span class="kw">float</span> sB[TILE][TILE];
+
+    <span class="kw">int</span> row = blockIdx.y * TILE + threadIdx.y;
+    <span class="kw">int</span> col = blockIdx.x * TILE + threadIdx.x;
+    <span class="kw">float</span> sum = 0.0f;
+
+    <span class="kw">for</span> (<span class="kw">int</span> t = 0; t &lt; N / TILE; t++) {
+        <span class="cm">// each thread loads ONE element of the tile</span>
+        sA[threadIdx.y][threadIdx.x] = A[row * N + (t * TILE + threadIdx.x)];
+        sB[threadIdx.y][threadIdx.x] = B[(t * TILE + threadIdx.y) * N + col];
+
+        __syncthreads();          <span class="cm">// wait until the WHOLE tile is loaded</span>
+
+        <span class="kw">for</span> (<span class="kw">int</span> k = 0; k &lt; TILE; k++)
+            sum += sA[threadIdx.y][k] * sB[k][threadIdx.x];
+
+        __syncthreads();          <span class="cm">// wait before next tile overwrites shared mem</span>
+    }
+    C[row * N + col] = sum;
+}</code></pre>
+
+        <div class="callout">
+          <span class="tag">Why two <code>__syncthreads()</code> calls?</span>
+          The first ensures every thread has finished <em>loading</em> the tile before any thread starts <em>reading</em> it. The second ensures every thread has finished <em>reading</em> the current tile before any thread starts <em>overwriting</em> it with the next tile. Forgetting either causes a race condition — a favorite "spot the bug" exam question.
+        </div>
+      </section>
+
+      <!-- ============ 09 EXAMPLE: REDUCTION ============ -->
+      <section class="unit" id="example3">
+        <div class="unit-head"><span class="num">09</span><h2>Worked Example: Parallel Reduction</h2></div>
+        <p>Reduction combines all elements of an array into one value (sum, max, etc). It's the standard example for teaching <em>tree-based</em> parallel algorithms and shared-memory cooperation within a block.</p>
+
+        <pre><code><span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">sumReduce</span>(<span class="kw">float</span> *input, <span class="kw">float</span> *output, <span class="kw">int</span> N) {
+    <span class="kw">__shared__</span> <span class="kw">float</span> sdata[256];
+
+    <span class="kw">int</span> tid = threadIdx.x;
+    <span class="kw">int</span> idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+    sdata[tid] = (idx &lt; N) ? input[idx] : 0.0f;   <span class="cm">// load into shared memory</span>
+    __syncthreads();
+
+    <span class="cm">// tree reduction: halve the active threads each step</span>
+    <span class="kw">for</span> (<span class="kw">int</span> s = blockDim.x / 2; s &gt; 0; s &gt;&gt;= 1) {
+        <span class="kw">if</span> (tid &lt; s) {
+            sdata[tid] += sdata[tid + s];
+        }
+        __syncthreads();
+    }
+
+    <span class="kw">if</span> (tid == 0) output[blockIdx.x] = sdata[0]; <span class="cm">// thread 0 writes the block's result</span>
+}</code></pre>
+
+        <p>Each block produces a partial sum; if you have many blocks, run a second kernel (or finish on the host) to sum those partial results.</p>
+
+        <div class="examtip">
+          <span class="tag">Exam tip</span>
+          Trace through this with a small example (e.g. blockDim.x = 8) by hand: write out which threads are active at <code>s = 4, 2, 1</code>. This "dry-run a reduction on paper" exercise is a very common exam question type.
+        </div>
+      </section>
+
+      <!-- ============ 10 SYNCHRONIZATION ============ -->
+      <section class="unit" id="sync">
+        <div class="unit-head"><span class="num">10</span><h2>Synchronization</h2></div>
+
+        <div class="def-grid">
+          <div class="def-card"><b>__syncthreads()</b><span>Barrier for all threads <em>within a block</em>. Every thread must reach it before any can proceed. Called from device code.</span></div>
+          <div class="def-card"><b>cudaDeviceSynchronize()</b><span>Host-side call that blocks the CPU until <em>all</em> previously launched GPU work finishes. Used after kernel launches.</span></div>
+          <div class="def-card"><b>Atomic functions</b><span><code>atomicAdd()</code>, <code>atomicMax()</code>, etc. — perform a read-modify-write as one indivisible operation, preventing race conditions when multiple threads update the same address.</span></div>
+          <div class="def-card"><b>Race condition</b><span>Occurs when two+ threads read/write shared data without synchronization, producing nondeterministic, incorrect results.</span></div>
+        </div>
+
+        <h3>Why blocks can't synchronize with each other</h3>
+        <p>There is deliberately <strong>no built-in barrier across blocks</strong> within a single kernel launch. The GPU may not even run all blocks at the same time (it may schedule them in waves), so a cross-block barrier could deadlock. If you need all blocks to finish before continuing, the standard technique is to <strong>end the kernel and launch a new one</strong> — the implicit boundary between kernel launches acts as a global synchronization point.</p>
+
+        <h4>atomicAdd example</h4>
+        <pre><code><span class="kw">__global__</span> <span class="kw">void</span> <span class="fn">countPositives</span>(<span class="kw">float</span> *data, <span class="kw">int</span> *count, <span class="kw">int</span> N) {
+    <span class="kw">int</span> idx = blockIdx.x * blockDim.x + threadIdx.x;
+    <span class="kw">if</span> (idx &lt; N && data[idx] &gt; 0) {
+        atomicAdd(count, 1);   <span class="cm">// safe even though many threads write the same address</span>
+    }
+}</code></pre>
+      </section>
+
+      <!-- ============ 11 PERFORMANCE ============ -->
+      <section class="unit" id="perf">
+        <div class="unit-head"><span class="num">11</span><h2>Performance & Optimization</h2></div>
+
+        <h3>Checklist of core optimization principles</h3>
+        <ul>
+          <li><strong>Maximize occupancy</strong> — choose block sizes that are multiples of 32 (warp size); avoid using too many registers/shared memory per thread, which limits how many blocks fit per SM.</li>
+          <li><strong>Coalesce global memory accesses</strong> — have consecutive threads touch consecutive addresses.</li>
+          <li><strong>Minimize warp divergence</strong> — avoid data-dependent branches that split a warp down different paths.</li>
+          <li><strong>Use shared memory to reduce global memory traffic</strong> — load once, reuse many times (tiling).</li>
+          <li><strong>Overlap computation and data transfer</strong> — use CUDA streams and asynchronous copies to hide PCIe transfer latency behind kernel execution.</li>
+          <li><strong>Avoid unnecessary host↔device transfers</strong> — they are orders of magnitude slower than on-device memory access.</li>
+          <li><strong>Use the right block size for the problem</strong> — too small wastes parallelism, too large can exceed register/shared-memory budgets.</li>
+        </ul>
+
+        <h3>Roofline thinking: compute-bound vs memory-bound</h3>
+        <p>A kernel's performance is limited either by <strong>arithmetic throughput</strong> (compute-bound) or by <strong>memory bandwidth</strong> (memory-bound). <em class="term">Arithmetic intensity</em> (FLOPs per byte transferred) tells you which regime you're in — vector addition is heavily memory-bound (1 add per 12 bytes moved), while tiled matrix multiplication shifts work toward compute-bound by reusing data from shared memory.</p>
+
+        <div class="examtip">
+          <span class="tag">Exam tip</span>
+          If asked "why does the tiled matrix multiply outperform the naive version," the expected answer is about <strong>reducing global memory traffic via data reuse in shared memory</strong> — not simply "it uses more threads" (both versions use the same number of threads).
+        </div>
+      </section>
+
+      <!-- ============ 12 ERROR HANDLING ============ -->
+      <section class="unit" id="errors">
+        <div class="unit-head"><span class="num">12</span><h2>Error Handling</h2></div>
+        <p>Almost every CUDA runtime call returns a <code>cudaError_t</code>. Unlike normal C++ exceptions, CUDA errors are silent unless you check for them — a frequent source of "my kernel does nothing" bugs.</p>
+
+        <pre><code><span class="kw">cudaError_t</span> err = cudaMalloc(&d_A, size);
+<span class="kw">if</span> (err != cudaSuccess) {
+    printf(<span class="st">"cudaMalloc failed: %s\n"</span>, cudaGetErrorString(err));
+}
+
+<span class="cm">// Kernel launches don't return cudaError_t directly — check separately:</span>
+myKernel&lt;&lt;&lt;blocks, threads&gt;&gt;&gt;(...);
+cudaError_t kerErr = cudaGetLastError();          <span class="cm">// catches launch errors</span>
+cudaError_t syncErr = cudaDeviceSynchronize();    <span class="cm">// catches runtime errors during execution</span></code></pre>
+
+        <div class="callout warn">
+          <span class="tag">Common pitfall</span>
+          A kernel launch with an invalid configuration (e.g. too many threads per block) fails <em>silently</em> unless you explicitly call <code>cudaGetLastError()</code> afterward. Always check errors in coursework and on any exam question asking you to "debug" a snippet.
+        </div>
+      </section>
+
+      <!-- ============ 13 GLOSSARY ============ -->
+      <section class="unit" id="glossary">
+        <div class="unit-head"><span class="num">13</span><h2>Glossary</h2></div>
+        <div class="def-grid">
+          <div class="def-card"><b>Host</b><span>The CPU and its system memory.</span></div>
+          <div class="def-card"><b>Device</b><span>The GPU and its onboard memory.</span></div>
+          <div class="def-card"><b>Kernel</b><span>A <code>__global__</code> function launched onto the device, executed by many threads.</span></div>
+          <div class="def-card"><b>Thread</b><span>One independent execution instance of a kernel.</span></div>
+          <div class="def-card"><b>Block</b><span>A group of threads scheduled together on one SM; can use shared memory and <code>__syncthreads()</code>.</span></div>
+          <div class="def-card"><b>Grid</b><span>The full collection of blocks for one kernel launch.</span></div>
+          <div class="def-card"><b>Warp</b><span>A hardware-scheduled group of 32 threads executing in lock-step.</span></div>
+          <div class="def-card"><b>SM</b><span>Streaming Multiprocessor — the physical execution unit that runs blocks.</span></div>
+          <div class="def-card"><b>SIMT</b><span>Single Instruction, Multiple Threads — NVIDIA's execution model for warps.</span></div>
+          <div class="def-card"><b>Occupancy</b><span>Ratio of active warps to the max warps an SM could host.</span></div>
+          <div class="def-card"><b>Coalescing</b><span>Combining multiple threads' memory accesses into one wide transaction.</span></div>
+          <div class="def-card"><b>Divergence</b><span>When threads in a warp take different branch paths, forcing serialized execution.</span></div>
+          <div class="def-card"><b>Tiling</b><span>Splitting data into chunks staged through shared memory to reduce global memory traffic.</span></div>
+          <div class="def-card"><b>nvcc</b><span>NVIDIA's CUDA compiler driver; splits host/device code and invokes the right toolchains.</span></div>
+          <div class="def-card"><b>Unified Memory</b><span>Memory allocated with <code>cudaMallocManaged</code>, accessible from both host and device.</span></div>
+          <div class="def-card"><b>Stream</b><span>An ordered queue of GPU operations; independent streams can overlap, enabling concurrency.</span></div>
+        </div>
+      </section>
+
+      <!-- ============ 14 EXAM SELF-CHECK ============ -->
+      <section class="unit" id="examprep">
+        <div class="unit-head"><span class="num">14</span><h2>Exam Self-Check</h2></div>
+        <p>Tick off each item once you can do it from memory, no notes. Your progress is tracked locally in this page (resets on reload).</p>
+
+        <h3>Concepts</h3>
+        <div id="checklist-concepts"></div>
+
+        <h3>Skills</h3>
+        <div id="checklist-skills"></div>
+
+        <h3>Practice questions (answer aloud, then check yourself)</h3>
+        <ol>
+          <li>Derive the global thread index formula for a 1-D kernel launch and explain each term.</li>
+          <li>A GPU has 80 SMs and your kernel launches 40 blocks. Is the GPU fully utilized? Why or why not?</li>
+          <li>Explain warp divergence with a code example, and how you'd rewrite it to reduce divergence.</li>
+          <li>Why must <code>cudaMemcpy</code> be called before <em>and</em> after a kernel launch in a typical program?</li>
+          <li>What two race conditions does double <code>__syncthreads()</code> protect against in tiled matrix multiply?</li>
+          <li>Compute occupancy implications: if each thread uses 64 registers and an SM has 65536 registers, what's the max threads/SM from register pressure alone?</li>
+        </ol>
+      </section>
+
+      <footer class="page-end">
+        Built for BSCS Parallel Computing exam prep — covers the CUDA C Runtime API as of the current toolkit generation. <span class="orange">Good luck.</span>
+      </footer>
+
+    </div>
+  </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
